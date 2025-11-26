@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Blunt StreamBoss Widget</title>
+<style>
+  body {margin:0; padding:0; background:transparent; font-family: Arial, sans-serif; color:white; text-align:center;}
+  #container {display:flex; flex-direction:column; align-items:center; justify-content:center;}
+  #bluntWrapper {margin-top:20px; width:500px; height:120px; position:relative;}
+  #blunt {height:120px; background:url('https://www.pngall.com/wp-content/uploads/5/Blunt-PNG-Free-Download.png') no-repeat; background-size:contain; background-position:left; transition:width 0.3s ease;}
+  #hitButton {margin-top:20px; padding:10px 20px; font-size:20px; background:#2ecc71; border:none; border-radius:10px; cursor:pointer;}
+  /* Smoke canvas */
+  #smokeCanvas {position:absolute; top:0; left:0; pointer-events:none; width:500px; height:120px;}
+</style>
+</head>
+<body>
+<div id="container">
+  <h2>🔥 Take a Hit!</h2>
+  <div id="bluntWrapper">
+    <canvas id="smokeCanvas"></canvas>
+    <div id="blunt"></div>
+  </div>
+  <button id="hitButton">TAKE A HIT</button>
+</div>
+<script>
+let maxWidth = 500;
+let bluntWidth = maxWidth;
+const blunt = document.getElementById('blunt');
+blunt.style.width = bluntWidth + 'px';
+const smokeCanvas = document.getElementById('smokeCanvas');
+const ctx = smokeCanvas.getContext('2d');
+let particles = [];
+
+function emitSmoke(count=5){
+  for(let i=0;i<count;i++){
+    particles.push({
+      x: bluntWidth - 10 + Math.random()*10,
+      y: 60 + Math.random()*10,
+      vx: (Math.random()-0.5)*0.5,
+      vy: -1 - Math.random(),
+      life: 50 + Math.random()*30,
+      size: 5 + Math.random()*10,
+      alpha:1
+    });
+  }
+}
+
+function updateParticles(){
+  ctx.clearRect(0,0,smokeCanvas.width,smokeCanvas.height);
+  for(let i=particles.length-1;i>=0;i--){
+    let p = particles[i];
+    p.x += p.vx; p.y += p.vy; p.life--; p.alpha *= 0.96; p.size*=0.98;
+    ctx.beginPath();
+    let gradient = ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,p.size);
+    gradient.addColorStop(0,'rgba(200,200,200,'+p.alpha+')');
+    gradient.addColorStop(1,'rgba(50,50,50,0)');
+    ctx.fillStyle = gradient;
+    ctx.arc(p.x,p.y,p.size,0,Math.PI*2);
+    ctx.fill();
+    if(p.life<=0 || p.alpha<0.02) particles.splice(i,1);
+  }
+  requestAnimationFrame(updateParticles);
+}
+updateParticles();
+
+function takeHit(amount=40){
+  bluntWidth = Math.max(0, bluntWidth - amount);
+  blunt.style.width = bluntWidth+'px';
+  emitSmoke(Math.round(amount/10));
+  if(bluntWidth<=0){
+    setTimeout(()=>{bluntWidth=maxWidth; blunt.style.width=bluntWidth+'px';},800);
+  }
+}
+
+document.getElementById('hitButton').onclick = ()=>takeHit();
+
+// Listen for Streamlabs events
+window.addEventListener('onWidgetEvent', e=>{
+  const type = e.detail.type;
+  if(type==='follow') takeHit(20);
+  else if(type==='subscriber') takeHit(80);
+  else if(type==='donation'){
+    const amt = e.detail.amount || 50;
+    takeHit(Math.min(200, amt));
+  }
+});
+
+// Listen for StreamElements events
+window.addEventListener('onEventReceived', obj=>{
+  const listener = obj.detail.listener;
+  if(listener==='follower' || listener==='follow') takeHit(20);
+  else if(listener==='subscriber' || listener==='resub') takeHit(80);
+  else if(listener==='tip'){
+    const amount = obj.detail.event.amount || 50;
+    takeHit(Math.min(200, amount));
+  }
+});
+</script>
+</body>
+</html>
